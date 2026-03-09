@@ -1,0 +1,2026 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SolarIQ — Güneş Enerji Analiz Platformu</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700;1,300&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --sun: #FFB800;
+    --sun-hot: #FF6B00;
+    --deep: #0A0E1A;
+    --panel: #0D1B2A;
+    --glass: rgba(255,184,0,0.06);
+    --glass-border: rgba(255,184,0,0.15);
+    --text: #F0EAD6;
+    --muted: #8A8070;
+    --green: #00E5A0;
+    --blue: #00AAFF;
+    --red: #FF4444;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--deep);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(255,184,0,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 80% 80%, rgba(0,170,255,0.05) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Grid overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,184,0,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,184,0,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* HEADER */
+  header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 48px;
+    border-bottom: 1px solid var(--glass-border);
+    backdrop-filter: blur(10px);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 42px;
+    height: 42px;
+    background: var(--sun);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 0 30px rgba(255,184,0,0.5);
+    animation: pulse-sun 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse-sun {
+    0%, 100% { box-shadow: 0 0 30px rgba(255,184,0,0.5); }
+    50% { box-shadow: 0 0 60px rgba(255,184,0,0.8), 0 0 100px rgba(255,184,0,0.3); }
+  }
+
+  .logo-text {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 3px;
+    color: var(--sun);
+  }
+
+  .logo-sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .nav-pills {
+    display: flex;
+    gap: 4px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 50px;
+    padding: 4px;
+  }
+
+  .nav-pill {
+    padding: 8px 20px;
+    border-radius: 50px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s;
+    letter-spacing: 0.5px;
+  }
+
+  .nav-pill.active {
+    background: var(--sun);
+    color: var(--deep);
+    font-weight: 700;
+  }
+
+  .status-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--green);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: blink 2s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* MAIN */
+  main {
+    position: relative;
+    z-index: 5;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 40px 48px;
+  }
+
+  /* PAGES */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* HERO SECTION */
+  .hero {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .hero-tag {
+    display: inline-block;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    color: var(--sun);
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 6px 16px;
+    border-radius: 20px;
+    margin-bottom: 16px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .hero h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(48px, 8vw, 96px);
+    line-height: 0.9;
+    letter-spacing: 2px;
+    margin-bottom: 16px;
+  }
+
+  .hero h1 span { color: var(--sun); }
+
+  .hero p {
+    color: var(--muted);
+    font-size: 16px;
+    max-width: 500px;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  /* SEARCH BAR */
+  .search-container {
+    display: flex;
+    gap: 12px;
+    max-width: 700px;
+    margin: 40px auto;
+    align-items: stretch;
+  }
+
+  .search-wrapper {
+    flex: 1;
+    position: relative;
+  }
+
+  .search-icon {
+    position: absolute;
+    left: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 20px;
+    opacity: 0.5;
+  }
+
+  .search-input {
+    width: 100%;
+    padding: 18px 20px 18px 54px;
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    transition: all 0.3s;
+    outline: none;
+  }
+
+  .search-input:focus {
+    border-color: var(--sun);
+    box-shadow: 0 0 0 3px rgba(255,184,0,0.1), 0 0 30px rgba(255,184,0,0.1);
+  }
+
+  .search-input::placeholder { color: var(--muted); }
+
+  /* PARAMS ROW */
+  .params-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    max-width: 700px;
+    margin: 0 auto 12px;
+  }
+
+  .param-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .param-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .param-input {
+    padding: 10px 14px;
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.3s;
+  }
+
+  .param-input:focus { border-color: var(--sun); }
+
+  .btn-analyze {
+    padding: 18px 36px;
+    background: var(--sun);
+    border: none;
+    border-radius: 16px;
+    color: var(--deep);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.3s;
+    white-space: nowrap;
+    align-self: flex-end;
+  }
+
+  .btn-analyze:hover {
+    background: var(--sun-hot);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 30px rgba(255,184,0,0.3);
+  }
+
+  .btn-analyze:active { transform: translateY(0); }
+
+  .btn-analyze:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* LOADING */
+  .loading-overlay {
+    display: none;
+    text-align: center;
+    padding: 60px 0;
+  }
+
+  .loading-overlay.active { display: block; }
+
+  .loader-rings {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 20px;
+    position: relative;
+  }
+
+  .loader-rings::before, .loader-rings::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 3px solid transparent;
+    border-top-color: var(--sun);
+    animation: spin 1.2s linear infinite;
+  }
+
+  .loader-rings::after {
+    inset: 10px;
+    border-top-color: var(--sun-hot);
+    animation-delay: -0.4s;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    animation: fade-in-out 1.5s ease-in-out infinite;
+  }
+
+  @keyframes fade-in-out {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+
+  /* RESULTS */
+  .results-section { display: none; animation: slide-up 0.5s ease; }
+  .results-section.active { display: block; }
+
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* LOCATION BAR */
+  .location-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 16px 24px;
+    margin-bottom: 24px;
+  }
+
+  .location-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .location-icon { font-size: 24px; }
+
+  .location-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 24px;
+    letter-spacing: 2px;
+    color: var(--sun);
+  }
+
+  .location-coords {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .data-source {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--green);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* KPI CARDS */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .kpi-card {
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s, border-color 0.3s;
+  }
+
+  .kpi-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(255,184,0,0.3);
+  }
+
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .kpi-card.yellow::before { background: var(--sun); }
+  .kpi-card.green::before { background: var(--green); }
+  .kpi-card.blue::before { background: var(--blue); }
+  .kpi-card.orange::before { background: var(--sun-hot); }
+
+  .kpi-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 12px;
+  }
+
+  .kpi-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 42px;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .kpi-card.yellow .kpi-value { color: var(--sun); }
+  .kpi-card.green .kpi-value { color: var(--green); }
+  .kpi-card.blue .kpi-value { color: var(--blue); }
+  .kpi-card.orange .kpi-value { color: var(--sun-hot); }
+
+  .kpi-unit {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .kpi-icon {
+    position: absolute;
+    right: 20px;
+    top: 20px;
+    font-size: 32px;
+    opacity: 0.15;
+  }
+
+  /* CHARTS GRID */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .chart-card {
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 24px;
+  }
+
+  .chart-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .chart-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  .chart-canvas-wrapper {
+    position: relative;
+    height: 220px;
+  }
+
+  /* FORMULA CARD */
+  .formula-card {
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
+  .formula-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    margin-bottom: 16px;
+    color: var(--sun);
+    grid-column: 1 / -1;
+  }
+
+  .formula-block {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,184,0,0.1);
+    border-radius: 12px;
+    padding: 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--green);
+    line-height: 1.8;
+  }
+
+  .formula-block .comment { color: var(--muted); }
+  .formula-block .value { color: var(--sun); }
+
+  /* MONTHLY TABLE */
+  .monthly-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+
+  .month-cell {
+    background: rgba(255,184,0,0.05);
+    border: 1px solid var(--glass-border);
+    border-radius: 10px;
+    padding: 12px 8px;
+    text-align: center;
+    transition: all 0.3s;
+  }
+
+  .month-cell:hover {
+    background: rgba(255,184,0,0.12);
+    border-color: rgba(255,184,0,0.4);
+  }
+
+  .month-name {
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 6px;
+  }
+
+  .month-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    color: var(--sun);
+  }
+
+  .month-sub {
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  /* ============================
+     PAGE 2: LOCATION ANALYZER
+     ============================ */
+
+  .analyzer-layout {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 20px;
+    min-height: 700px;
+  }
+
+  .analyzer-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .panel-card {
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 20px;
+  }
+
+  .panel-card-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 16px;
+    letter-spacing: 2px;
+    color: var(--sun);
+    margin-bottom: 14px;
+  }
+
+  /* TURKEY MAP SVG */
+  .map-container {
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .map-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--glass-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .map-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 16px;
+    letter-spacing: 2px;
+    color: var(--text);
+  }
+
+  .map-legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+  }
+
+  .legend-bar {
+    width: 80px;
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #1a3a5c, #FFB800, #FF6B00);
+  }
+
+  #turkey-map {
+    width: 100%;
+    padding: 20px;
+  }
+
+  .city-dot {
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .city-dot circle {
+    transition: all 0.2s;
+  }
+
+  .city-dot:hover circle {
+    stroke-width: 3;
+    stroke: var(--text);
+  }
+
+  /* TOOLTIP */
+  .map-tooltip {
+    position: absolute;
+    background: var(--deep);
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 12px;
+    pointer-events: none;
+    display: none;
+    z-index: 100;
+    min-width: 180px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+  }
+
+  .tooltip-city {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    color: var(--sun);
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+
+  .tooltip-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    gap: 16px;
+  }
+
+  .tooltip-key { color: var(--muted); }
+  .tooltip-val { color: var(--text); font-weight: 500; }
+
+  /* RANKING LIST */
+  .ranking-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ranking-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.2s;
+    border: 1px solid transparent;
+  }
+
+  .ranking-item:hover, .ranking-item.active {
+    background: rgba(255,184,0,0.08);
+    border-color: var(--glass-border);
+  }
+
+  .rank-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    color: var(--muted);
+    width: 24px;
+    text-align: center;
+  }
+
+  .rank-num.top { color: var(--sun); }
+
+  .rank-bar-wrap {
+    flex: 1;
+  }
+
+  .rank-city {
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .rank-score {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--sun);
+  }
+
+  .rank-bar {
+    height: 4px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .rank-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1s ease;
+    background: linear-gradient(90deg, var(--sun-hot), var(--sun));
+  }
+
+  /* DETAIL PANEL */
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .detail-item {
+    background: rgba(0,0,0,0.2);
+    border-radius: 10px;
+    padding: 12px;
+    border: 1px solid rgba(255,255,255,0.04);
+  }
+
+  .detail-key {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 6px;
+  }
+
+  .detail-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+  }
+
+  .detail-val.good { color: var(--green); }
+  .detail-val.mid { color: var(--sun); }
+  .detail-val.low { color: var(--blue); }
+
+  /* SCORE RING */
+  .score-ring-wrap {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 14px;
+  }
+
+  .score-ring {
+    width: 70px;
+    height: 70px;
+    position: relative;
+  }
+
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring-bg { fill: none; stroke: rgba(255,255,255,0.06); stroke-width: 6; }
+  .score-ring-fill { fill: none; stroke: var(--sun); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+
+  .score-num {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    color: var(--sun);
+  }
+
+  .score-info h3 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .score-info p {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  /* RECOMMENDATION TAGS */
+  .rec-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .rec-tag {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    border: 1px solid;
+  }
+
+  .rec-tag.excellent { border-color: var(--green); color: var(--green); background: rgba(0,229,160,0.08); }
+  .rec-tag.good { border-color: var(--sun); color: var(--sun); background: rgba(255,184,0,0.08); }
+  .rec-tag.average { border-color: var(--blue); color: var(--blue); background: rgba(0,170,255,0.08); }
+  .rec-tag.poor { border-color: var(--muted); color: var(--muted); background: rgba(138,128,112,0.08); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--deep); }
+  ::-webkit-scrollbar-thumb { background: rgba(255,184,0,0.2); border-radius: 3px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 1100px) {
+    header { padding: 16px 24px; }
+    main { padding: 24px; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-grid { grid-template-columns: 1fr; }
+    .analyzer-layout { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">☀️</div>
+    <div>
+      <div class="logo-text">SolarIQ</div>
+      <div class="logo-sub">Güneş Enerji Analiz Platformu</div>
+    </div>
+  </div>
+
+  <div class="nav-pills">
+    <button class="nav-pill active" onclick="showPage('predictor')">⚡ Üretim Tahmini</button>
+    <button class="nav-pill" onclick="showPage('analyzer')">🌍 Lokasyon Analizi</button>
+    <button class="nav-pill" onclick="showPage('history')">📋 Geçmiş</button>
+    <button class="nav-pill" onclick="showPage('favorites')">⭐ Favoriler</button>
+  </div>
+
+  <div class="status-badge">
+    <div class="status-dot"></div>
+    NASA POWER API
+  </div>
+</header>
+
+<main>
+
+  <!-- PAGE 1: PREDICTOR -->
+  <div id="page-predictor" class="page active">
+
+    <div class="hero">
+      <div class="hero-tag">☀️ NASA POWER Verileri ile Güçlendirilmiş</div>
+      <h1>GÜNEŞ <span>ENERJİ</span><br>TAHMİN SİSTEMİ</h1>
+      <p>Şehir veya koordinat girerek güneş paneli enerji üretim potansiyelinizi hesaplayın.</p>
+    </div>
+
+    <div class="params-row">
+      <div class="param-group">
+        <div class="param-label">Panel Alanı (m²)</div>
+        <input type="number" class="param-input" id="panel-area" value="20" min="1" max="10000">
+      </div>
+      <div class="param-group">
+        <div class="param-label">Panel Verimliliği (%)</div>
+        <input type="number" class="param-input" id="panel-efficiency" value="20" min="5" max="35">
+      </div>
+      <div class="param-group">
+        <div class="param-label">Sistem Kaybı (%)</div>
+        <input type="number" class="param-input" id="system-loss" value="14" min="0" max="30">
+      </div>
+    </div>
+
+    <div class="search-container">
+      <div class="search-wrapper">
+        <div class="search-icon">🔍</div>
+        <input type="text" class="search-input" id="city-input" placeholder="Şehir adı girin (örn: Konya, Ankara, İzmir)..." value="Konya">
+      </div>
+      <button class="btn-analyze" id="analyze-btn" onclick="analyzeCity()">ANALİZ ET</button>
+    </div>
+
+    <!-- LOADING -->
+    <div class="loading-overlay" id="loading">
+      <div class="loader-rings"></div>
+      <div class="loading-text" id="loading-text">NASA POWER API'den veri alınıyor...</div>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="results-section" id="results">
+
+      <div class="location-bar">
+        <div class="location-info">
+          <div class="location-icon">📍</div>
+          <div>
+            <div class="location-name" id="result-city">—</div>
+            <div class="location-coords" id="result-coords">—</div>
+          </div>
+        </div>
+        <div class="data-source">
+          <div class="status-dot" style="background:var(--green)"></div>
+          <span id="data-source-label">NASA POWER API</span>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card yellow">
+          <div class="kpi-label">Günlük Üretim</div>
+          <div class="kpi-value" id="kpi-daily">—</div>
+          <div class="kpi-unit">kWh/gün</div>
+          <div class="kpi-icon">⚡</div>
+        </div>
+        <div class="kpi-card green">
+          <div class="kpi-label">Aylık Üretim</div>
+          <div class="kpi-value" id="kpi-monthly">—</div>
+          <div class="kpi-unit">kWh/ay</div>
+          <div class="kpi-icon">📅</div>
+        </div>
+        <div class="kpi-card blue">
+          <div class="kpi-label">Yıllık Potansiyel</div>
+          <div class="kpi-value" id="kpi-annual">—</div>
+          <div class="kpi-unit">kWh/yıl</div>
+          <div class="kpi-icon">🗓️</div>
+        </div>
+        <div class="kpi-card orange">
+          <div class="kpi-label">Güneş Radyasyonu</div>
+          <div class="kpi-value" id="kpi-radiation">—</div>
+          <div class="kpi-unit">kWh/m²/gün</div>
+          <div class="kpi-icon">☀️</div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-title">AYLIK ÜRETİM TAHMİNİ</div>
+          <div class="chart-sub">12 Aylık tahmini enerji üretimi (kWh)</div>
+          <div class="chart-canvas-wrapper">
+            <canvas id="monthly-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-title">GÜNLÜK DAĞILIM</div>
+          <div class="chart-sub">Mevsimsel üretim oranı</div>
+          <div class="chart-canvas-wrapper">
+            <canvas id="seasonal-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="formula-card">
+        <div class="formula-title">⚙️ HESAPLAMA DETAYLARI</div>
+        <div class="formula-block" id="formula-left">
+          <span class="comment"># Temel Formül</span><br>
+          panel_output = radiation × area × η × (1 - loss)<br><br>
+          <span class="comment"># Parametreler</span><br>
+          radiation = <span class="value" id="f-radiation">—</span> kWh/m²/gün<br>
+          area = <span class="value" id="f-area">—</span> m²<br>
+          η (verimlilik) = <span class="value" id="f-eff">—</span>%<br>
+          system_loss = <span class="value" id="f-loss">—</span>%
+        </div>
+        <div class="formula-block" id="formula-right">
+          <span class="comment"># Sonuçlar</span><br>
+          günlük = <span class="value" id="f-daily">—</span> kWh<br>
+          aylık = <span class="value" id="f-monthly">—</span> kWh<br>
+          yıllık = <span class="value" id="f-annual">—</span> kWh<br><br>
+          <span class="comment"># Ekonomik Potansiyel</span><br>
+          yıllık_tasarruf ≈ <span class="value" id="f-savings">—</span> ₺
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">AYLIK DETAY TABLOSU</div>
+        <div class="chart-sub">Her ay için tahmini güneş enerjisi üretimi</div>
+        <br>
+        <div class="monthly-grid" id="monthly-table"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- PAGE 2: ANALYZER -->
+  <div id="page-analyzer" class="page">
+
+    <div class="hero">
+      <div class="hero-tag">🌍 Türkiye Güneş Potansiyel Haritası</div>
+      <h1>LOKASYON<br><span>ANALİZİ</span></h1>
+      <p>Güneş santrali yatırımı için en uygun konumları keşfedin.</p>
+    </div>
+
+    <div class="analyzer-layout">
+
+      <div class="analyzer-panel">
+
+        <!-- SELECTED CITY DETAIL -->
+        <div class="panel-card" id="city-detail-card">
+          <div class="panel-card-title">📊 ŞEHİR ANALİZİ</div>
+          <div id="city-detail-content">
+            <p style="color:var(--muted); font-size:13px;">Haritadan bir şehir seçin veya listedeki şehre tıklayın.</p>
+          </div>
+        </div>
+
+        <!-- RANKING -->
+        <div class="panel-card">
+          <div class="panel-card-title">🏆 GÜNEŞ POTANSİYEL SIRALAMASI</div>
+          <div class="ranking-list" id="ranking-list"></div>
+        </div>
+
+      </div>
+
+      <!-- MAP + RIGHT -->
+      <div style="display:flex; flex-direction:column; gap:16px;">
+
+        <div class="map-container" style="flex:1;">
+          <div class="map-header">
+            <div class="map-title">🗺️ TÜRKİYE GÜNEŞ RADYASYON HARİTASI</div>
+            <div class="map-legend">
+              <span>Düşük</span>
+              <div class="legend-bar"></div>
+              <span>Yüksek</span>
+            </div>
+          </div>
+          <div style="position:relative;">
+            <svg id="turkey-map" viewBox="0 0 900 420" xmlns="http://www.w3.org/2000/svg"></svg>
+            <div class="map-tooltip" id="map-tooltip"></div>
+          </div>
+        </div>
+
+        <!-- COMPARISON CHART -->
+        <div class="chart-card">
+          <div class="chart-title">İL BAZLI KARŞILAŞTIRMA</div>
+          <div class="chart-sub">Ortalama güneş radyasyonu (kWh/m²/gün)</div>
+          <div class="chart-canvas-wrapper" style="height:180px;">
+            <canvas id="comparison-chart"></canvas>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+
+  <!-- PAGE 3: HISTORY -->
+  <div id="page-history" class="page">
+    <div class="hero">
+      <div class="hero-tag">📋 MongoDB Kayıtları</div>
+      <h1>ANALİZ <span>GEÇMİŞİ</span></h1>
+      <p>Tüm analiz sonuçları veritabanında kalıcı olarak saklanır.</p>
+    </div>
+
+    <div style="display:flex; gap:12px; max-width:800px; margin:0 auto 32px; align-items:center;">
+      <div class="search-wrapper" style="flex:1;">
+        <div class="search-icon">🔍</div>
+        <input type="text" class="search-input" id="history-search" placeholder="Şehir adına göre filtrele..." oninput="loadHistory()">
+      </div>
+      <button class="btn-analyze" style="padding:14px 24px;font-size:15px;" onclick="loadHistory()">YENİLE</button>
+    </div>
+
+    <div id="history-loading" style="display:none;text-align:center;padding:40px;">
+      <div class="loader-rings"></div>
+    </div>
+
+    <div id="history-stats" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;"></div>
+
+    <div id="history-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+    <div id="history-empty" style="display:none;text-align:center;padding:60px;color:var(--muted);">
+      <div style="font-size:48px;margin-bottom:16px;">📭</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:2px;">Henüz analiz yok</div>
+      <div style="font-size:13px;margin-top:8px;">İlk analizi yapmak için Üretim Tahmini sayfasına gidin</div>
+    </div>
+  </div>
+
+  <!-- PAGE 4: FAVORITES -->
+  <div id="page-favorites" class="page">
+    <div class="hero">
+      <div class="hero-tag">⭐ Favori Şehirler</div>
+      <h1>FAVORİ <span>LİSTESİ</span></h1>
+      <p>Takip etmek istediğiniz şehirleri favorilere ekleyin.</p>
+    </div>
+
+    <div style="display:flex;gap:12px;max-width:700px;margin:0 auto 32px;">
+      <div class="search-wrapper" style="flex:1;">
+        <div class="search-icon">📍</div>
+        <input type="text" class="search-input" id="fav-city-input" placeholder="Şehir adı girin...">
+      </div>
+      <div class="search-wrapper" style="flex:1;">
+        <div class="search-icon">📝</div>
+        <input type="text" class="search-input" id="fav-note-input" placeholder="Not ekle (opsiyonel)...">
+      </div>
+      <button class="btn-analyze" style="padding:14px 24px;font-size:15px;" onclick="addFavorite()">EKLE</button>
+    </div>
+
+    <div id="fav-loading" style="display:none;text-align:center;padding:40px;">
+      <div class="loader-rings"></div>
+    </div>
+
+    <div id="fav-list" style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;"></div>
+    <div id="fav-empty" style="display:none;text-align:center;padding:60px;color:var(--muted);">
+      <div style="font-size:48px;margin-bottom:16px;">⭐</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:2px;">Favori yok</div>
+      <div style="font-size:13px;margin-top:8px;">Yukarıdan şehir ekleyin</div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ============================================================
+// CONFIG
+// ============================================================
+const API_BASE = 'http://localhost:8000/api';
+
+// ============================================================
+// DATA (frontend fallback + map)
+// ============================================================
+const CITY_COORDS = {
+  "Konya":     { lat: 37.87, lon: 32.48 },
+  "Ankara":    { lat: 39.93, lon: 32.86 },
+  "İstanbul":  { lat: 41.01, lon: 28.97 },
+  "İzmir":     { lat: 38.42, lon: 27.14 },
+  "Antalya":   { lat: 36.90, lon: 30.71 },
+  "Bursa":     { lat: 40.19, lon: 29.06 },
+  "Adana":     { lat: 37.00, lon: 35.32 },
+  "Gaziantep": { lat: 37.07, lon: 37.38 },
+  "Kayseri":   { lat: 38.72, lon: 35.49 },
+  "Mersin":    { lat: 36.81, lon: 34.64 },
+  "Diyarbakır":{ lat: 37.91, lon: 40.22 },
+  "Şanlıurfa": { lat: 37.16, lon: 38.80 },
+  "Samsun":    { lat: 41.29, lon: 36.33 },
+  "Trabzon":   { lat: 41.00, lon: 39.72 },
+  "Erzurum":   { lat: 39.91, lon: 41.27 },
+  "Van":       { lat: 38.50, lon: 43.38 },
+  "Malatya":   { lat: 38.35, lon: 38.32 },
+  "Eskişehir": { lat: 39.77, lon: 30.52 },
+  "Denizli":   { lat: 37.77, lon: 29.09 },
+  "Muğla":     { lat: 37.22, lon: 28.36 },
+};
+
+const SOLAR_DATA = {
+  "Şanlıurfa": { radiation: 5.45, sunshine: 9.8, cloud: 18, temp: 20.5, score: 97, region: "Güneydoğu" },
+  "Antalya":   { radiation: 5.38, sunshine: 9.5, cloud: 22, temp: 19.8, score: 95, region: "Akdeniz" },
+  "Mersin":    { radiation: 5.30, sunshine: 9.3, cloud: 23, temp: 19.5, score: 93, region: "Akdeniz" },
+  "Adana":     { radiation: 5.22, sunshine: 9.1, cloud: 25, temp: 19.0, score: 91, region: "Akdeniz" },
+  "Diyarbakır":{ radiation: 5.18, sunshine: 9.0, cloud: 26, temp: 17.5, score: 89, region: "Güneydoğu" },
+  "Konya":     { radiation: 5.05, sunshine: 8.7, cloud: 28, temp: 12.8, score: 86, region: "İç Anadolu" },
+  "Gaziantep": { radiation: 5.02, sunshine: 8.6, cloud: 29, temp: 16.8, score: 85, region: "Güneydoğu" },
+  "Muğla":     { radiation: 4.98, sunshine: 8.5, cloud: 30, temp: 17.5, score: 84, region: "Ege" },
+  "Denizli":   { radiation: 4.92, sunshine: 8.3, cloud: 31, temp: 16.8, score: 82, region: "Ege" },
+  "Malatya":   { radiation: 4.88, sunshine: 8.2, cloud: 32, temp: 14.2, score: 80, region: "Doğu Anadolu" },
+  "İzmir":     { radiation: 4.82, sunshine: 8.0, cloud: 34, temp: 17.8, score: 78, region: "Ege" },
+  "Kayseri":   { radiation: 4.75, sunshine: 7.8, cloud: 35, temp: 10.5, score: 75, region: "İç Anadolu" },
+  "Van":       { radiation: 4.68, sunshine: 7.6, cloud: 36, temp: 7.8,  score: 72, region: "Doğu Anadolu" },
+  "Eskişehir": { radiation: 4.52, sunshine: 7.2, cloud: 38, temp: 11.2, score: 68, region: "İç Anadolu" },
+  "Ankara":    { radiation: 4.45, sunshine: 7.0, cloud: 40, temp: 12.0, score: 65, region: "İç Anadolu" },
+  "Bursa":     { radiation: 4.22, sunshine: 6.5, cloud: 45, temp: 14.5, score: 58, region: "Marmara" },
+  "Erzurum":   { radiation: 4.15, sunshine: 6.3, cloud: 46, temp: 5.2,  score: 55, region: "Doğu Anadolu" },
+  "İstanbul":  { radiation: 3.98, sunshine: 6.0, cloud: 52, temp: 14.0, score: 48, region: "Marmara" },
+  "Samsun":    { radiation: 3.72, sunshine: 5.5, cloud: 60, temp: 14.2, score: 38, region: "Karadeniz" },
+  "Trabzon":   { radiation: 3.45, sunshine: 5.0, cloud: 68, temp: 14.0, score: 28, region: "Karadeniz" },
+};
+
+const CITY_MAP_POS = {
+  "Şanlıurfa": { x: 620, y: 310 }, "Antalya":   { x: 390, y: 330 },
+  "Mersin":    { x: 450, y: 320 }, "Adana":     { x: 495, y: 305 },
+  "Diyarbakır":{ x: 660, y: 280 }, "Konya":     { x: 400, y: 265 },
+  "Gaziantep": { x: 575, y: 305 }, "Muğla":     { x: 290, y: 320 },
+  "Denizli":   { x: 305, y: 275 }, "Malatya":   { x: 590, y: 250 },
+  "İzmir":     { x: 225, y: 250 }, "Kayseri":   { x: 490, y: 235 },
+  "Van":       { x: 760, y: 255 }, "Eskişehir": { x: 325, y: 190 },
+  "Ankara":    { x: 410, y: 185 }, "Bursa":     { x: 295, y: 155 },
+  "Erzurum":   { x: 720, y: 190 }, "İstanbul":  { x: 230, y: 120 },
+  "Samsun":    { x: 500, y: 100 }, "Trabzon":   { x: 640, y: 90 },
+};
+
+const MONTHS = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
+const MONTHLY_FACTORS = [0.55, 0.65, 0.85, 1.05, 1.25, 1.40, 1.45, 1.38, 1.18, 0.90, 0.65, 0.50];
+
+let monthlyChart = null;
+let seasonalChart = null;
+let comparisonChart = null;
+let selectedCity = null;
+let backendOnline = false;
+
+// ============================================================
+// API HELPERS
+// ============================================================
+async function apiGet(path) {
+  const res = await fetch(API_BASE + path);
+  if (!res.ok) throw new Error(`API ${res.status}`);
+  return res.json();
+}
+
+async function apiPost(path, body) {
+  const res = await fetch(API_BASE + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `API ${res.status}`);
+  }
+  return res.json();
+}
+
+async function apiDelete(path) {
+  const res = await fetch(API_BASE + path, { method: 'DELETE' });
+  if (!res.ok) throw new Error(`API ${res.status}`);
+  return res.json();
+}
+
+async function checkBackend() {
+  try {
+    const health = await apiGet('/health');
+    backendOnline = health.status === 'ok';
+    const dot = document.querySelector('.status-dot');
+    const badge = document.querySelector('.status-badge');
+    if (backendOnline) {
+      dot.style.background = 'var(--green)';
+      badge.innerHTML = `<div class="status-dot" style="background:var(--green)"></div> 
+        <span style="color:var(--green)">MongoDB ✓</span> &nbsp;|&nbsp; NASA POWER API`;
+    }
+  } catch {
+    backendOnline = false;
+  }
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function showPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-pill').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  event.target.classList.add('active');
+
+  if (page === 'analyzer') setTimeout(() => { initMap(); initRanking(); initComparisonChart(); }, 100);
+  if (page === 'history') loadHistory();
+  if (page === 'favorites') loadFavorites();
+}
+
+// ============================================================
+// PAGE 1: PREDICTOR — Backend API entegre
+// ============================================================
+async function analyzeCity() {
+  const cityInput = document.getElementById('city-input').value.trim();
+  if (!cityInput) return;
+
+  const btn = document.getElementById('analyze-btn');
+  btn.disabled = true;
+  document.getElementById('loading').classList.add('active');
+  document.getElementById('results').classList.remove('active');
+  document.getElementById('loading-text').textContent = 'Backend API\'ye istek gönderiliyor...';
+
+  const area = parseFloat(document.getElementById('panel-area').value) || 20;
+  const eff = parseFloat(document.getElementById('panel-efficiency').value) || 20;
+  const loss = parseFloat(document.getElementById('system-loss').value) || 14;
+
+  // Backend varsa API üzerinden analiz et
+  if (backendOnline) {
+    try {
+      document.getElementById('loading-text').textContent = 'NASA POWER API + MongoDB işleniyor...';
+      const data = await apiPost('/solar/analyze', {
+        city: cityInput,
+        panel_area: area,
+        panel_efficiency: eff,
+        system_loss: loss
+      });
+      renderResultsFromAPI(data);
+      document.getElementById('loading').classList.remove('active');
+      document.getElementById('results').classList.add('active');
+      btn.disabled = false;
+      return;
+    } catch(e) {
+      console.warn('Backend hata, fallback moduna geçiliyor:', e.message);
+      showToast(`⚠️ Backend: ${e.message}`, 'warn');
+    }
+  }
+
+  // Fallback: frontend-only mod
+  document.getElementById('loading-text').textContent = 'Yerel veri ile hesaplanıyor...';
+  await analyzeCityFallback(cityInput, area, eff, loss);
+  btn.disabled = false;
+}
+
+function renderResultsFromAPI(data) {
+  const p = data.production;
+  const m = data.solar_metrics;
+  const c = data.coordinates;
+
+  document.getElementById('result-city').textContent = data.city_name.toUpperCase();
+  document.getElementById('result-coords').textContent =
+    `${c.lat.toFixed(4)}°N, ${c.lon.toFixed(4)}°E`;
+  document.getElementById('data-source-label').innerHTML =
+    `${data.data_source} ${data.cached ? '<span style="color:var(--sun);font-size:10px">[CACHE]</span>' : ''}`;
+
+  animateValue('kpi-daily', 0, p.daily_kwh, 1000, 1);
+  animateValue('kpi-monthly', 0, p.monthly_kwh, 1000, 0);
+  animateValue('kpi-annual', 0, p.annual_kwh, 1000, 0);
+  animateValue('kpi-radiation', 0, m.radiation, 1000, 2);
+
+  document.getElementById('f-radiation').textContent = m.radiation.toFixed(2);
+  document.getElementById('f-area').textContent = data.params.panel_area;
+  document.getElementById('f-eff').textContent = data.params.panel_efficiency;
+  document.getElementById('f-loss').textContent = data.params.system_loss;
+  document.getElementById('f-daily').textContent = p.daily_kwh.toFixed(2);
+  document.getElementById('f-monthly').textContent = p.monthly_kwh.toFixed(0);
+  document.getElementById('f-annual').textContent = p.annual_kwh.toFixed(0);
+  document.getElementById('f-savings').textContent =
+    p.annual_savings_tl.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  renderMonthlyChart(p.monthly_breakdown);
+  renderSeasonalChart(p.monthly_breakdown);
+  renderMonthlyTable(p.monthly_breakdown);
+
+  // DB kayıt butonu göster
+  showDbBadge(data.id);
+}
+
+function showDbBadge(analysisId) {
+  let badge = document.getElementById('db-badge');
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.id = 'db-badge';
+    badge.style.cssText = `
+      display:flex;align-items:center;gap:10px;
+      background:rgba(0,229,160,0.08);border:1px solid rgba(0,229,160,0.2);
+      border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:13px;
+    `;
+    document.getElementById('results').prepend(badge);
+  }
+  badge.innerHTML = `
+    <span style="color:var(--green)">✅ MongoDB'ye kaydedildi</span>
+    <span style="color:var(--muted);font-family:'Space Mono',monospace;font-size:11px">ID: ${analysisId}</span>
+    <button onclick="exportAnalysis('${analysisId}')" style="margin-left:auto;background:rgba(255,184,0,0.1);border:1px solid rgba(255,184,0,0.3);color:var(--sun);border-radius:8px;padding:4px 12px;cursor:pointer;font-size:11px;">⬇ Export JSON</button>
+    <button onclick="deleteAnalysis('${analysisId}')" style="background:rgba(255,68,68,0.1);border:1px solid rgba(255,68,68,0.3);color:#FF4444;border-radius:8px;padding:4px 12px;cursor:pointer;font-size:11px;">🗑 Sil</button>
+  `;
+}
+
+async function exportAnalysis(id) {
+  try {
+    const data = await apiGet(`/solar/export/${id}`);
+    const blob = new Blob([JSON.stringify(data.report, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `solariq_${data.report.city}_${Date.now()}.json`;
+    a.click();
+    showToast('✅ JSON rapor indirildi');
+  } catch(e) { showToast('❌ Export hatası: ' + e.message, 'error'); }
+}
+
+async function deleteAnalysis(id) {
+  if (!confirm('Bu analizi silmek istediğinize emin misiniz?')) return;
+  try {
+    await apiDelete(`/solar/history/${id}`);
+    document.getElementById('db-badge')?.remove();
+    showToast('🗑 Analiz silindi');
+  } catch(e) { showToast('❌ Sil hatası: ' + e.message, 'error'); }
+}
+
+// Fallback: frontend-only hesaplama
+async function analyzeCityFallback(cityInput, area, eff, loss) {
+  let coords = null;
+  let cityName = cityInput;
+
+  for (const [name, c] of Object.entries(CITY_COORDS)) {
+    if (name.toLowerCase().includes(cityInput.toLowerCase()) ||
+        cityInput.toLowerCase().includes(name.toLowerCase())) {
+      coords = c; cityName = name; break;
+    }
+  }
+
+  if (!coords) {
+    try {
+      const geo = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cityInput + ', Turkey')}&format=json&limit=1`);
+      const geoData = await geo.json();
+      if (geoData && geoData[0]) {
+        coords = { lat: parseFloat(geoData[0].lat), lon: parseFloat(geoData[0].lon) };
+        cityName = geoData[0].display_name.split(',')[0];
+      }
+    } catch(e) {}
+  }
+
+  if (!coords) coords = { lat: 39.0, lon: 35.0 };
+
+  document.getElementById('loading-text').textContent = 'NASA POWER API\'den veri alınıyor...';
+
+  let radiation = null;
+  let dataSource = 'NASA POWER API';
+  let nasaMonthly = null;
+
+  try {
+    const url = `https://power.larc.nasa.gov/api/temporal/monthly/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=${coords.lon}&latitude=${coords.lat}&start=20200101&end=20221231&format=JSON`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const vals = data?.properties?.parameter?.ALLSKY_SFC_SW_DWN;
+    if (vals) {
+      const monthly = {};
+      Object.entries(vals).forEach(([k, v]) => {
+        if (!k.endsWith('13')) {
+          const month = parseInt(k.slice(4, 6));
+          if (!monthly[month]) monthly[month] = [];
+          if (v > 0) monthly[month].push(v);
+        }
+      });
+      const avgMonthly = Array.from({length:12}, (_, i) => {
+        const m = monthly[i+1];
+        return m && m.length ? m.reduce((a,b)=>a+b,0)/m.length : 0;
+      });
+      radiation = avgMonthly.reduce((a,b)=>a+b,0)/12;
+      nasaMonthly = avgMonthly;
+    }
+  } catch(e) {}
+
+  if (!radiation || radiation < 1) {
+    const matchKey = Object.keys(SOLAR_DATA).find(k =>
+      k.toLowerCase().includes(cityName.toLowerCase()) ||
+      cityName.toLowerCase().includes(k.toLowerCase())
+    );
+    radiation = matchKey ? SOLAR_DATA[matchKey].radiation : 4.5;
+    dataSource = 'Yerel Veri (Çevrimdışı Mod)';
+  }
+
+  document.getElementById('loading-text').textContent = 'Hesaplanıyor...';
+  await new Promise(r => setTimeout(r, 300));
+
+  const effDec = eff / 100;
+  const lossDec = loss / 100;
+  const daily = radiation * area * effDec * (1 - lossDec);
+  const monthly = daily * 30.5;
+  const annual = daily * 365;
+  const savings = annual * 2.8;
+  const monthlyBreakdown = nasaMonthly
+    ? nasaMonthly.map(r => r * area * effDec * (1 - lossDec) * 30.5)
+    : MONTHLY_FACTORS.map(f => daily * f * 30.5);
+
+  document.getElementById('result-city').textContent = cityName.toUpperCase();
+  document.getElementById('result-coords').textContent = `${coords.lat.toFixed(4)}°N, ${coords.lon.toFixed(4)}°E`;
+  document.getElementById('data-source-label').textContent = dataSource;
+
+  animateValue('kpi-daily', 0, daily, 1000, 1);
+  animateValue('kpi-monthly', 0, monthly, 1000, 0);
+  animateValue('kpi-annual', 0, annual, 1000, 0);
+  animateValue('kpi-radiation', 0, radiation, 1000, 2);
+
+  document.getElementById('f-radiation').textContent = radiation.toFixed(2);
+  document.getElementById('f-area').textContent = area;
+  document.getElementById('f-eff').textContent = eff;
+  document.getElementById('f-loss').textContent = loss;
+  document.getElementById('f-daily').textContent = daily.toFixed(2);
+  document.getElementById('f-monthly').textContent = monthly.toFixed(0);
+  document.getElementById('f-annual').textContent = annual.toFixed(0);
+  document.getElementById('f-savings').textContent = savings.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  renderMonthlyChart(monthlyBreakdown);
+  renderSeasonalChart(monthlyBreakdown);
+  renderMonthlyTable(monthlyBreakdown);
+
+  document.getElementById('loading').classList.remove('active');
+  document.getElementById('results').classList.add('active');
+}
+
+function animateValue(id, start, end, duration, decimals) {
+  const el = document.getElementById(id);
+  const startTime = performance.now();
+  function update(now) {
+    const progress = Math.min((now - startTime) / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    el.textContent = (start + (end - start) * eased).toFixed(decimals);
+    if (progress < 1) requestAnimationFrame(update);
+  }
+  requestAnimationFrame(update);
+}
+
+function renderMonthlyChart(data) {
+  const ctx = document.getElementById('monthly-chart').getContext('2d');
+  if (monthlyChart) monthlyChart.destroy();
+  monthlyChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: MONTHS,
+      datasets: [{
+        label: 'kWh',
+        data: data.map(v => parseFloat(v.toFixed(1))),
+        backgroundColor: data.map((v) => {
+          const intensity = v / Math.max(...data);
+          return `rgba(255, ${Math.round(184 * intensity + 100 * (1-intensity))}, 0, ${0.4 + 0.6 * intensity})`;
+        }),
+        borderColor: data.map((v) => `rgba(255, 184, 0, ${0.6 + 0.4 * v / Math.max(...data)})`),
+        borderWidth: 1, borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8A8070', font: { family: 'Space Mono', size: 10 } } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8A8070', font: { family: 'Space Mono', size: 10 } } }
+      }
+    }
+  });
+}
+
+function renderSeasonalChart(data) {
+  const ctx = document.getElementById('seasonal-chart').getContext('2d');
+  if (seasonalChart) seasonalChart.destroy();
+  const seasonData = [
+    (data[11]+data[0]+data[1])/3, (data[2]+data[3]+data[4])/3,
+    (data[5]+data[6]+data[7])/3, (data[8]+data[9]+data[10])/3,
+  ];
+  seasonalChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Kış','İlkbahar','Yaz','Sonbahar'],
+      datasets: [{
+        data: seasonData.map(v => parseFloat(v.toFixed(1))),
+        backgroundColor: ['rgba(0,170,255,0.7)','rgba(0,229,160,0.7)','rgba(255,184,0,0.7)','rgba(255,107,0,0.7)'],
+        borderColor: ['#00AAFF','#00E5A0','#FFB800','#FF6B00'],
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { color: '#8A8070', font: { family: 'Space Mono', size: 9 }, padding: 10, boxWidth: 10 } } },
+      cutout: '65%',
+    }
+  });
+}
+
+function renderMonthlyTable(data) {
+  const container = document.getElementById('monthly-table');
+  const maxVal = Math.max(...data);
+  container.innerHTML = MONTHS.map((m, i) => `
+    <div class="month-cell" style="opacity: ${0.4 + 0.6 * data[i]/maxVal}">
+      <div class="month-name">${m}</div>
+      <div class="month-value">${data[i].toFixed(0)}</div>
+      <div class="month-sub">kWh</div>
+    </div>
+  `).join('');
+}
+
+// ============================================================
+// PAGE 3: HISTORY
+// ============================================================
+async function loadHistory() {
+  if (!backendOnline) {
+    document.getElementById('history-empty').style.display = 'block';
+    document.getElementById('history-empty').innerHTML = `
+      <div style="font-size:48px;margin-bottom:16px;">🔌</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:2px;color:var(--muted)">Backend Çevrimdışı</div>
+      <div style="font-size:13px;margin-top:8px;color:var(--muted)">Geçmiş için backend'i başlatın: uvicorn main:app --reload</div>
+    `;
+    return;
+  }
+
+  const search = document.getElementById('history-search')?.value || '';
+  document.getElementById('history-loading').style.display = 'block';
+  document.getElementById('history-list').innerHTML = '';
+  document.getElementById('history-empty').style.display = 'none';
+
+  try {
+    // Stats
+    const [history, stats] = await Promise.all([
+      apiGet(`/solar/history?limit=50${search ? '&city=' + encodeURIComponent(search) : ''}`),
+      apiGet('/stats')
+    ]);
+
+    document.getElementById('history-loading').style.display = 'none';
+
+    // Stats bar
+    document.getElementById('history-stats').innerHTML = `
+      <div style="background:var(--panel);border:1px solid var(--glass-border);border-radius:12px;padding:16px;text-align:center;">
+        <div style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;letter-spacing:1px;margin-bottom:6px">TOPLAM ANALİZ</div>
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:32px;color:var(--sun)">${stats.total_analyses}</div>
+      </div>
+      <div style="background:var(--panel);border:1px solid var(--glass-border);border-radius:12px;padding:16px;text-align:center;">
+        <div style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;letter-spacing:1px;margin-bottom:6px">ANALİZ EDİLEN ŞEHİR</div>
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:32px;color:var(--green)">${stats.total_cities_analyzed}</div>
+      </div>
+      <div style="background:var(--panel);border:1px solid var(--glass-border);border-radius:12px;padding:16px;text-align:center;">
+        <div style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;letter-spacing:1px;margin-bottom:6px">NASA CACHE</div>
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:32px;color:var(--blue)">${stats.cached_cities}</div>
+      </div>
+      <div style="background:var(--panel);border:1px solid var(--glass-border);border-radius:12px;padding:16px;text-align:center;">
+        <div style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;letter-spacing:1px;margin-bottom:6px">EN ÇOK ANALİZ</div>
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:22px;color:var(--sun-hot)">${stats.top_city || '—'}</div>
+      </div>
+    `;
+
+    if (!history.length) {
+      document.getElementById('history-empty').style.display = 'block';
+      return;
+    }
+
+    document.getElementById('history-list').innerHTML = history.map(item => `
+      <div style="background:var(--panel);border:1px solid var(--glass-border);border-radius:14px;padding:18px 20px;display:flex;align-items:center;gap:20px;transition:border-color 0.2s;" 
+           onmouseenter="this.style.borderColor='rgba(255,184,0,0.3)'" 
+           onmouseleave="this.style.borderColor='var(--glass-border)'">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:22px;color:var(--sun);min-width:140px;">${item.city_name.toUpperCase()}</div>
+        <div style="flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+          <div>
+            <div style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:3px">GÜNLÜK</div>
+            <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;color:var(--green)">${item.daily_kwh.toFixed(1)} kWh</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:3px">YILLIK</div>
+            <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;color:var(--blue)">${item.annual_kwh.toFixed(0)} kWh</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:3px">RADYASYON</div>
+            <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;color:var(--sun)">${item.radiation} kWh/m²</div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;white-space:nowrap;">
+          ${new Date(item.created_at).toLocaleString('tr-TR', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button onclick="exportAnalysis('${item.id}')" title="JSON Export" style="background:rgba(255,184,0,0.1);border:1px solid rgba(255,184,0,0.2);color:var(--sun);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px;">⬇</button>
+          <button onclick="deleteHistoryItem('${item.id}', this)" title="Sil" style="background:rgba(255,68,68,0.1);border:1px solid rgba(255,68,68,0.2);color:#FF4444;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px;">🗑</button>
+        </div>
+      </div>
+    `).join('');
+
+  } catch(e) {
+    document.getElementById('history-loading').style.display = 'none';
+    showToast('❌ Geçmiş yüklenemedi: ' + e.message, 'error');
+  }
+}
+
+async function deleteHistoryItem(id, btn) {
+  if (!confirm('Bu analizi silmek istediğinize emin misiniz?')) return;
+  try {
+    await apiDelete(`/solar/history/${id}`);
+    btn.closest('[style]').remove();
+    showToast('🗑 Analiz silindi');
+  } catch(e) { showToast('❌ ' + e.message, 'error'); }
+}
+
+// ============================================================
+// PAGE 4: FAVORITES
+// ============================================================
+async function loadFavorites() {
+  if (!backendOnline) {
+    document.getElementById('fav-empty').style.display = 'block';
+    document.getElementById('fav-empty').innerHTML = `
+      <div style="font-size:48px;margin-bottom:16px;">🔌</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:2px;color:var(--muted)">Backend Çevrimdışı</div>
+    `;
+    return;
+  }
+
+  document.getElementById('fav-loading').style.display = 'block';
+  document.getElementById('fav-list').innerHTML = '';
+
+  try {
+    const favs = await apiGet('/favorites/');
+    document.getElementById('fav-loading').style.display = 'none';
+
+    if (!favs.length) {
+      document.getElementById('fav-empty').style.display = 'block';
+      return;
+    }
+
+    document.getElementById('fav-empty').style.display = 'none';
+    document.getElementById('fav-list').innerHTML = favs.map(fav => {
+      const score = fav.score || 50;
+      const color = score >= 90 ? '#FF6B00' : score >= 75 ? '#FFB800' : score >= 55 ? '#4A9EFF' : '#8A8070';
+      return `
+        <div style="background:var(--panel);border:1px solid var(--glass-border);border-radius:16px;padding:20px;position:relative;transition:all 0.2s;"
+             onmouseenter="this.style.borderColor='${color}44';this.style.transform='translateY(-3px)'"
+             onmouseleave="this.style.borderColor='var(--glass-border)';this.style.transform='translateY(0)'">
+          <div style="position:absolute;top:14px;right:14px;">
+            <button onclick="removeFavorite('${fav.city_name}', this)" style="background:rgba(255,68,68,0.1);border:1px solid rgba(255,68,68,0.2);color:#FF4444;border-radius:8px;padding:4px 8px;cursor:pointer;font-size:11px;">✕</button>
+          </div>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:26px;color:${color};letter-spacing:1px;margin-bottom:8px">${fav.city_name.toUpperCase()}</div>
+          ${fav.note ? `<div style="font-size:12px;color:var(--muted);margin-bottom:10px;font-style:italic">"${fav.note}"</div>` : ''}
+          <div style="display:flex;gap:12px;flex-wrap:wrap;">
+            ${fav.radiation ? `<span style="font-size:11px;padding:3px 8px;border-radius:6px;background:rgba(255,184,0,0.08);border:1px solid rgba(255,184,0,0.2);color:var(--sun)">☀️ ${fav.radiation} kWh/m²</span>` : ''}
+            ${fav.score ? `<span style="font-size:11px;padding:3px 8px;border-radius:6px;background:rgba(0,229,160,0.08);border:1px solid rgba(0,229,160,0.2);color:var(--green)">🏆 Skor: ${fav.score}</span>` : ''}
+          </div>
+          <div style="font-size:10px;color:var(--muted);margin-top:10px;font-family:'Space Mono',monospace">
+            ${new Date(fav.added_at).toLocaleDateString('tr-TR')} tarihinde eklendi
+          </div>
+          <button onclick="analyzeFavorite('${fav.city_name}')" style="margin-top:12px;width:100%;background:rgba(255,184,0,0.08);border:1px solid rgba(255,184,0,0.2);color:var(--sun);border-radius:10px;padding:8px;cursor:pointer;font-family:'Bebas Neue',sans-serif;font-size:14px;letter-spacing:1px;transition:background 0.2s;"
+                  onmouseenter="this.style.background='rgba(255,184,0,0.16)'"
+                  onmouseleave="this.style.background='rgba(255,184,0,0.08)'">⚡ ANALİZ ET</button>
+        </div>
+      `;
+    }).join('');
+  } catch(e) {
+    document.getElementById('fav-loading').style.display = 'none';
+    showToast('❌ Favoriler yüklenemedi: ' + e.message, 'error');
+  }
+}
+
+async function addFavorite() {
+  if (!backendOnline) { showToast('❌ Backend çevrimdışı', 'error'); return; }
+  const city = document.getElementById('fav-city-input').value.trim();
+  const note = document.getElementById('fav-note-input').value.trim();
+  if (!city) return;
+
+  try {
+    await apiPost('/favorites/', { city_name: city, note: note || null });
+    document.getElementById('fav-city-input').value = '';
+    document.getElementById('fav-note-input').value = '';
+    showToast(`⭐ "${city}" favorilere eklendi`);
+    loadFavorites();
+  } catch(e) { showToast('❌ ' + e.message, 'error'); }
+}
+
+async function removeFavorite(cityName, btn) {
+  try {
+    await apiDelete(`/favorites/${encodeURIComponent(cityName)}`);
+    btn.closest('[style]').remove();
+    showToast(`🗑 "${cityName}" favorilerden çıkarıldı`);
+  } catch(e) { showToast('❌ ' + e.message, 'error'); }
+}
+
+function analyzeFavorite(cityName) {
+  document.getElementById('city-input').value = cityName;
+  // Navigate to predictor tab
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-pill').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-predictor').classList.add('active');
+  document.querySelector('.nav-pill').classList.add('active');
+  analyzeCity();
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg, type = 'success') {
+  let t = document.getElementById('toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast';
+    t.style.cssText = `
+      position:fixed;bottom:24px;right:24px;z-index:9999;
+      padding:12px 20px;border-radius:12px;font-size:13px;
+      font-family:'DM Sans',sans-serif;transition:all 0.3s;
+      backdrop-filter:blur(10px);box-shadow:0 8px 32px rgba(0,0,0,0.4);
+    `;
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.background = type === 'error' ? 'rgba(255,68,68,0.15)' : type === 'warn' ? 'rgba(255,184,0,0.15)' : 'rgba(0,229,160,0.15)';
+  t.style.border = `1px solid ${type === 'error' ? 'rgba(255,68,68,0.3)' : type === 'warn' ? 'rgba(255,184,0,0.3)' : 'rgba(0,229,160,0.3)'}`;
+  t.style.color = type === 'error' ? '#FF4444' : type === 'warn' ? 'var(--sun)' : 'var(--green)';
+  t.style.opacity = '1';
+  t.style.transform = 'translateY(0)';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateY(10px)'; }, 3000);
+}
+
+// ============================================================
+// PAGE 2: ANALYZER (same as before)
+// ============================================================
+function getColor(score) {
+  if (score >= 90) return '#FF6B00';
+  if (score >= 75) return '#FFB800';
+  if (score >= 60) return '#FFD700';
+  if (score >= 45) return '#4A9EFF';
+  return '#2B5A8A';
+}
+
+function initMap() {
+  const svg = document.getElementById('turkey-map');
+  if (svg.children.length > 0) return;
+
+  const turkeyPath = `M 150,120 L 180,100 L 220,95 L 260,105 L 290,125 L 320,140 L 350,145 L 380,135 L 410,130
+    L 450,120 L 500,105 L 540,98 L 580,95 L 620,100 L 660,108 L 700,118 L 730,130
+    L 760,148 L 790,165 L 820,185 L 840,210 L 830,235 L 800,250 L 780,265 L 760,270
+    L 740,265 L 720,255 L 700,260 L 680,275 L 670,295 L 655,310 L 630,320 L 600,315
+    L 570,320 L 540,330 L 510,340 L 480,345 L 450,340 L 420,345 L 395,355 L 370,350
+    L 340,345 L 310,335 L 285,325 L 260,330 L 240,340 L 215,345 L 190,340 L 168,328
+    L 148,310 L 135,285 L 128,260 L 132,235 L 138,210 L 142,185 L 148,160 Z`;
+
+  const bg = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  bg.setAttribute('d', turkeyPath);
+  bg.setAttribute('fill', 'rgba(255,184,0,0.04)');
+  bg.setAttribute('stroke', 'rgba(255,184,0,0.2)');
+  bg.setAttribute('stroke-width', '1.5');
+  svg.appendChild(bg);
+
+  Object.entries(SOLAR_DATA).forEach(([city, data]) => {
+    const pos = CITY_MAP_POS[city];
+    if (!pos) return;
+    const color = getColor(data.score);
+    const radius = 8 + (data.score / 100) * 10;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'city-dot');
+
+    const glow = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    glow.setAttribute('cx', pos.x); glow.setAttribute('cy', pos.y);
+    glow.setAttribute('r', radius + 4); glow.setAttribute('fill', color); glow.setAttribute('opacity', '0.15');
+    g.appendChild(glow);
+
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    dot.setAttribute('cx', pos.x); dot.setAttribute('cy', pos.y);
+    dot.setAttribute('r', radius); dot.setAttribute('fill', color);
+    dot.setAttribute('opacity', '0.85'); dot.setAttribute('stroke', 'rgba(255,255,255,0.3)'); dot.setAttribute('stroke-width', '1');
+    g.appendChild(dot);
+
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('x', pos.x); text.setAttribute('y', pos.y + radius + 14);
+    text.setAttribute('text-anchor', 'middle'); text.setAttribute('fill', '#F0EAD6');
+    text.setAttribute('font-size', '9'); text.setAttribute('font-family', 'DM Sans, sans-serif');
+    text.setAttribute('opacity', '0.7'); text.textContent = city;
+    g.appendChild(text);
+
+    g.addEventListener('mouseenter', (e) => showMapTooltip(e, city));
+    g.addEventListener('mouseleave', hideTooltip);
+    g.addEventListener('click', () => selectCity(city));
+    svg.appendChild(g);
+  });
+}
+
+function showMapTooltip(e, city) {
+  const tooltip = document.getElementById('map-tooltip');
+  const data = SOLAR_DATA[city];
+  tooltip.innerHTML = `
+    <div class="tooltip-city">${city}</div>
+    <div class="tooltip-row"><span class="tooltip-key">Radyasyon</span><span class="tooltip-val">${data.radiation} kWh/m²/gün</span></div>
+    <div class="tooltip-row"><span class="tooltip-key">Güneşlenme</span><span class="tooltip-val">${data.sunshine} saat/gün</span></div>
+    <div class="tooltip-row"><span class="tooltip-key">Bulut Oranı</span><span class="tooltip-val">%${data.cloud}</span></div>
+    <div class="tooltip-row"><span class="tooltip-key">Potansiyel</span><span class="tooltip-val" style="color:${getColor(data.score)}">${data.score}/100</span></div>
+    <div class="tooltip-row"><span class="tooltip-key">Bölge</span><span class="tooltip-val">${data.region}</span></div>
+  `;
+  tooltip.style.display = 'block';
+  const containerRect = document.getElementById('turkey-map').parentElement.getBoundingClientRect();
+  let x = e.clientX - containerRect.left + 15;
+  let y = e.clientY - containerRect.top + 15;
+  if (x + 190 > containerRect.width) x -= 200;
+  if (y + 160 > containerRect.height) y -= 170;
+  tooltip.style.left = x + 'px';
+  tooltip.style.top = y + 'px';
+}
+
+function hideTooltip() { document.getElementById('map-tooltip').style.display = 'none'; }
+
+function selectCity(city) {
+  selectedCity = city;
+  const data = SOLAR_DATA[city];
+  document.querySelectorAll('.ranking-item').forEach(el => el.classList.toggle('active', el.dataset.city === city));
+  const score = data.score;
+  const circumference = 2 * Math.PI * 28;
+  const offset = circumference * (1 - score / 100);
+  const tag = score >= 90 ? 'excellent' : score >= 75 ? 'good' : score >= 55 ? 'average' : 'poor';
+  const tagLabel = score >= 90 ? 'Mükemmel' : score >= 75 ? 'İyi' : score >= 55 ? 'Orta' : 'Düşük';
+  const estAnnual = data.radiation * 20 * 0.20 * 0.86 * 365;
+
+  document.getElementById('city-detail-content').innerHTML = `
+    <div class="score-ring-wrap">
+      <div class="score-ring">
+        <svg width="70" height="70" viewBox="0 0 70 70">
+          <circle class="score-ring-bg" cx="35" cy="35" r="28"/>
+          <circle class="score-ring-fill" cx="35" cy="35" r="28"
+            stroke-dasharray="${circumference}" stroke-dashoffset="${offset}" stroke="${getColor(score)}"/>
+        </svg>
+        <div class="score-num">${score}</div>
+      </div>
+      <div class="score-info">
+        <h3>${city.toUpperCase()}</h3>
+        <p>${data.region} Bölgesi<br>Güneş Potansiyeli: <strong style="color:${getColor(score)}">${tagLabel}</strong></p>
+      </div>
+    </div>
+    <div class="detail-grid">
+      <div class="detail-item"><div class="detail-key">Radyasyon</div><div class="detail-val mid">${data.radiation}</div><div style="font-size:10px;color:var(--muted)">kWh/m²/gün</div></div>
+      <div class="detail-item"><div class="detail-key">Güneşlenme</div><div class="detail-val good">${data.sunshine}</div><div style="font-size:10px;color:var(--muted)">saat/gün</div></div>
+      <div class="detail-item"><div class="detail-key">Bulut Oranı</div><div class="detail-val ${data.cloud < 30 ? 'good' : data.cloud < 50 ? 'mid' : 'low'}">%${data.cloud}</div><div style="font-size:10px;color:var(--muted)">yıllık ort.</div></div>
+      <div class="detail-item"><div class="detail-key">Sıcaklık</div><div class="detail-val low">${data.temp}°C</div><div style="font-size:10px;color:var(--muted)">yıllık ort.</div></div>
+    </div>
+    <div style="margin-top:12px;padding:12px;background:rgba(0,0,0,0.2);border-radius:10px;border:1px solid rgba(255,184,0,0.1);">
+      <div style="font-size:10px;color:var(--muted);letter-spacing:1px;font-family:'Space Mono',monospace;margin-bottom:6px">TAHMİNİ ÜRETİM (20m²)</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:28px;color:var(--sun)">${estAnnual.toFixed(0)} kWh/yıl</div>
+      <div style="font-size:11px;color:var(--muted)">${(estAnnual*2.8).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,'.')} ₺/yıl tasarruf</div>
+    </div>
+    <div class="rec-tags">
+      <span class="rec-tag ${tag}">${tagLabel}</span>
+      <span class="rec-tag ${data.cloud<30?'excellent':data.cloud<45?'good':'average'}">${data.cloud<30?'Az Bulutlu':data.cloud<45?'Orta Bulutlu':'Çok Bulutlu'}</span>
+    </div>
+    ${backendOnline ? `<button onclick="addFavoriteFromMap('${city}')" style="margin-top:12px;width:100%;background:rgba(255,184,0,0.08);border:1px solid rgba(255,184,0,0.2);color:var(--sun);border-radius:10px;padding:8px;cursor:pointer;font-family:'Bebas Neue',sans-serif;font-size:14px;letter-spacing:1px;">⭐ FAVORİYE EKLE</button>` : ''}
+  `;
+}
+
+async function addFavoriteFromMap(city) {
+  try {
+    await apiPost('/favorites/', { city_name: city, note: null });
+    showToast(`⭐ "${city}" favorilere eklendi`);
+  } catch(e) { showToast('⚠️ ' + e.message, 'warn'); }
+}
+
+function initRanking() {
+  const list = document.getElementById('ranking-list');
+  if (list.children.length > 0) return;
+  const sorted = Object.entries(SOLAR_DATA).sort((a,b) => b[1].score - a[1].score);
+  const maxScore = sorted[0][1].score;
+  list.innerHTML = sorted.map(([city, data], i) => `
+    <div class="ranking-item" data-city="${city}" onclick="selectCity('${city}')">
+      <div class="rank-num ${i < 3 ? 'top' : ''}">${i+1}</div>
+      <div class="rank-bar-wrap">
+        <div class="rank-city"><span>${city}</span><span class="rank-score">${data.radiation} kWh/m²</span></div>
+        <div class="rank-bar"><div class="rank-bar-fill" style="width:${data.score/maxScore*100}%;background:${getColor(data.score)}"></div></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function initComparisonChart() {
+  const ctx = document.getElementById('comparison-chart').getContext('2d');
+  if (comparisonChart) return;
+  const sorted = Object.entries(SOLAR_DATA).sort((a,b) => b[1].radiation - a[1].radiation).slice(0,12);
+  comparisonChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: sorted.map(([c]) => c),
+      datasets: [{
+        data: sorted.map(([,d]) => d.radiation),
+        backgroundColor: sorted.map(([,d]) => getColor(d.score) + 'AA'),
+        borderColor: sorted.map(([,d]) => getColor(d.score)),
+        borderWidth: 1, borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { color: '#8A8070', font: { family: 'Space Mono', size: 9 }, maxRotation: 45 } },
+        y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { color: '#8A8070', font: { family: 'Space Mono', size: 9 } }, min: 3.0 }
+      }
+    }
+  });
+}
+
+// ============================================================
+// INIT
+// ============================================================
+document.getElementById('city-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') analyzeCity();
+});
+
+document.getElementById('fav-city-input')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') addFavorite();
+});
+
+window.addEventListener('load', async () => {
+  await checkBackend();
+  setTimeout(analyzeCity, 300);
+});
+</script>
+</body>
+</html>
